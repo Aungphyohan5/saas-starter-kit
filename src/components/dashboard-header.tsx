@@ -1,14 +1,15 @@
 
 "use client";
 
+import { useEffect, useState } from "react";
+import { signOut } from "next-auth/react";
 import {
     Bell,
     Menu,
     Search,
     ChevronDown,
-    UserRound,
-    Settings,
     LogOut,
+    Settings,
 } from "lucide-react";
 
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -19,9 +20,55 @@ type DashboardHeaderProps = {
     onMenuClick: () => void;
 };
 
+type SessionUser = {
+    name?: string | null;
+    email?: string | null;
+};
+
 export function DashboardHeader({
     onMenuClick,
 }: DashboardHeaderProps) {
+    const [profileOpen, setProfileOpen] = useState(false);
+    const [user, setUser] = useState<SessionUser | null>(null);
+
+    useEffect(() => {
+        let isMounted = true;
+
+        async function loadUser() {
+            try {
+                const response = await fetch("/api/auth/session");
+                if (!response.ok) return;
+
+                const session = await response.json();
+
+                if (isMounted && session?.user) {
+                    setUser(session.user);
+                }
+            } catch (error) {
+                console.error("Unable to load user session:", error);
+            }
+        }
+
+        loadUser();
+
+        return () => {
+            isMounted = false;
+        };
+    }, []);
+
+    const displayName =
+        user?.name || user?.email?.split("@")[0] || "User";
+
+    const displayEmail = user?.email || "Signed in";
+
+    const initials = displayName
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0])
+        .join("")
+        .toUpperCase() || "U";
+
     return (
         <header className="sticky top-0 z-30 flex h-20 items-center justify-between gap-4 border-b border-border bg-background/90 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
             <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -68,23 +115,68 @@ export function DashboardHeader({
 
                 <div className="mx-1 hidden h-8 w-px bg-border sm:block" />
 
-                <button
-                    type="button"
-                    className="flex items-center gap-2 rounded-xl p-1.5 transition-colors hover:bg-muted"
-                >
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
-                        AP
-                    </div>
+                <div className="relative">
+                    <button
+                        type="button"
+                        onClick={() => setProfileOpen(!profileOpen)}
+                        aria-expanded={profileOpen}
+                        aria-haspopup="menu"
+                        className="flex items-center gap-2 rounded-xl p-1.5 transition-colors hover:bg-muted"
+                    >
+                        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+                            {initials}
+                        </div>
 
-                    <div className="hidden text-left sm:block">
-                        <p className="text-sm font-semibold">Admin User</p>
-                        <p className="text-xs text-muted-foreground">
-                            Administrator
-                        </p>
-                    </div>
+                        <div className="hidden text-left sm:block">
+                            <p className="text-sm font-semibold">
+                                {displayName}
+                            </p>
+                            <p className="max-w-40 truncate text-xs text-muted-foreground">
+                                {displayEmail}
+                            </p>
+                        </div>
 
-                    <ChevronDown className="hidden h-4 w-4 text-muted-foreground sm:block" />
-                </button>
+                        <ChevronDown className="hidden h-4 w-4 text-muted-foreground sm:block" />
+                    </button>
+
+                    {profileOpen && (
+                        <div
+                            role="menu"
+                            className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-border bg-card p-2 shadow-lg"
+                        >
+                            <div className="border-b border-border px-3 py-2">
+                                <p className="text-sm font-semibold">
+                                    {displayName}
+                                </p>
+                                <p className="truncate text-xs text-muted-foreground">
+                                    {displayEmail}
+                                </p>
+                            </div>
+
+                            <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => setProfileOpen(false)}
+                                className="mt-1 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                            >
+                                <Settings className="h-4 w-4" />
+                                Settings
+                            </button>
+
+                            <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() =>
+                                    signOut({ redirectTo: "/login" })
+                                }
+                                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-destructive transition-colors hover:bg-destructive/10"
+                            >
+                                <LogOut className="h-4 w-4" />
+                                Sign out
+                            </button>
+                        </div>
+                    )}
+                </div>
             </div>
         </header>
     );

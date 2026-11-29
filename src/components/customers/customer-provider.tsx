@@ -9,7 +9,7 @@ import {
 } from "react";
 
 import {
-    customers as initialCustomers,
+    customers as mockCustomers,
     type Customer,
 } from "@/types/customer";
 
@@ -17,49 +17,46 @@ type CustomerInput = Omit<Customer, "id">;
 
 type CustomerContextType = {
     customers: Customer[];
-    addCustomer: (customer: CustomerInput) => void;
+    addCustomer: (customer: Customer) => void;
     updateCustomer: (id: string, updates: Partial<Customer>) => void;
     deleteCustomer: (id: string) => void;
 };
 
 const CustomerContext = createContext<CustomerContextType | undefined>(
-    undefined,
+    undefined
 );
+
+type CustomerProviderProps = {
+    children: ReactNode;
+    initialCustomers?: Customer[];
+};
 
 export function CustomerProvider({
     children,
-}: {
-    children: ReactNode;
-}) {
-    const [customers, setCustomers] = useState<Customer[]>(
-        initialCustomers,
-    );
+    initialCustomers = mockCustomers,
+}: CustomerProviderProps) {
+    const [customers, setCustomers] = useState<Customer[]>(initialCustomers);
 
-    const addCustomer = (customer: CustomerInput) => {
-        const newCustomer: Customer = {
-            ...customer,
-            id: `CUS-${Date.now()}`,
-        };
-
-        setCustomers((current) => [newCustomer, ...current]);
+    const addCustomer = (customer: Customer) => {
+        setCustomers((current) => [customer, ...current]);
     };
 
     const updateCustomer = (
         id: string,
-        updates: Partial<Customer>,
+        updates: Partial<Customer>
     ) => {
         setCustomers((current) =>
             current.map((customer) =>
                 customer.id === id
                     ? { ...customer, ...updates }
-                    : customer,
-            ),
+                    : customer
+            )
         );
     };
 
     const deleteCustomer = (id: string) => {
         setCustomers((current) =>
-            current.filter((customer) => customer.id !== id),
+            current.filter((customer) => customer.id !== id)
         );
     };
 
@@ -82,7 +79,7 @@ export function useCustomers() {
 
     if (!context) {
         throw new Error(
-            "useCustomers must be used inside CustomerProvider",
+            "useCustomers must be used inside CustomerProvider"
         );
     }
 

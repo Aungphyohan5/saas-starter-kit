@@ -2,6 +2,8 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+
 import {
     LayoutDashboard,
     Users,
@@ -37,8 +39,19 @@ export function DashboardSidebar({
     mobileOpen,
     onClose,
 }: DashboardSidebarProps) {
+    const pathname = usePathname();
+
+    const isActive = (href: string) => {
+        if (href === "/") {
+            return pathname === "/";
+        }
+
+        return pathname === href || pathname.startsWith(`${href}/`);
+    };
+
     return (
         <>
+            {/* Mobile overlay */}
             {mobileOpen && (
                 <button
                     type="button"
@@ -48,12 +61,14 @@ export function DashboardSidebar({
                 />
             )}
 
+            {/* Sidebar */}
             <aside
                 className={cn(
                     "fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-sidebar-border bg-sidebar transition-transform duration-300 lg:translate-x-0",
-                    mobileOpen ? "translate-x-0" : "-translate-x-full",
+                    mobileOpen ? "translate-x-0" : "-translate-x-full"
                 )}
             >
+                {/* Logo */}
                 <div className="flex h-20 items-center justify-between border-b border-sidebar-border px-6">
                     <Link
                         href="/"
@@ -84,6 +99,7 @@ export function DashboardSidebar({
                     </button>
                 </div>
 
+                {/* Workspace selector */}
                 <div className="border-b border-sidebar-border p-4">
                     <button
                         type="button"
@@ -108,6 +124,7 @@ export function DashboardSidebar({
                     </button>
                 </div>
 
+                {/* Navigation */}
                 <nav className="flex-1 space-y-7 overflow-y-auto px-4 py-6">
                     <div>
                         <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
@@ -117,7 +134,7 @@ export function DashboardSidebar({
                         <div className="space-y-1">
                             {mainNavigation.map((item) => {
                                 const Icon = item.icon;
-                                const active = item.href === "/";
+                                const active = isActive(item.href);
 
                                 return (
                                     <Link
@@ -129,7 +146,7 @@ export function DashboardSidebar({
                                             "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
                                             active
                                                 ? "bg-primary text-primary-foreground shadow-sm"
-                                                : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                                                : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                                         )}
                                     >
                                         <Icon className="h-[18px] w-[18px]" />
@@ -148,13 +165,20 @@ export function DashboardSidebar({
                         <div className="space-y-1">
                             {secondaryNavigation.map((item) => {
                                 const Icon = item.icon;
+                                const active = isActive(item.href);
 
                                 return (
                                     <Link
                                         key={item.label}
                                         href={item.href}
                                         onClick={onClose}
-                                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                                        aria-current={active ? "page" : undefined}
+                                        className={cn(
+                                            "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                                            active
+                                                ? "bg-primary text-primary-foreground shadow-sm"
+                                                : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                                        )}
                                     >
                                         <Icon className="h-[18px] w-[18px]" />
                                         {item.label}
@@ -165,6 +189,7 @@ export function DashboardSidebar({
                     </div>
                 </nav>
 
+                {/* Upgrade section */}
                 <div className="border-t border-sidebar-border p-4">
                     <div className="rounded-xl bg-primary/5 p-4">
                         <div className="mb-2 flex items-center gap-2 text-primary">

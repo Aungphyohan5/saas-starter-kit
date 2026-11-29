@@ -2,9 +2,11 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { X, UserPlus } from "lucide-react";
+import { X, UserPlus, Loader2 } from "lucide-react";
 
 import { useCustomers } from "./customer-provider";
+import { createCustomer } from "@/lib/auth/customers/actions";
+
 import type {
     CustomerPlan,
     CustomerStatus,
@@ -30,10 +32,11 @@ export function AddCustomerDialog({
     const [plan, setPlan] = useState<CustomerPlan>("Starter");
     const [status, setStatus] = useState<CustomerStatus>("Active");
     const [error, setError] = useState("");
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     if (!open) return null;
 
-    function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         setError("");
 
@@ -50,35 +53,46 @@ export function AddCustomerDialog({
             return;
         }
 
-        const nameParts = trimmedName.split(/\s+/);
-        const initials = nameParts
-            .slice(0, 2)
-            .map((part) => part[0])
-            .join("")
-            .toUpperCase();
+        setIsSubmitting(true);
 
-        addCustomer({
-            name: trimmedName,
-            email: trimmedEmail,
-            initials,
-            plan,
-            status,
-            joinedAt: new Date().toISOString().slice(0, 10),
-            totalSpent: 0,
-        });
+        try {
+            const result = await createCustomer({
+                name: trimmedName,
+                email: trimmedEmail,
+                plan,
+                status,
+            });
 
-        setName("");
-        setEmail("");
-        setPlan("Starter");
-        setStatus("Active");
-        onClose();
+            if (!result.success || !result.customer) {
+                setError(result.message);
+                return;
+            }
+
+            // Add the database-generated customer to the dashboard.
+            addCustomer(result.customer);
+
+            // Reset the form.
+            setName("");
+            setEmail("");
+            setPlan("Starter");
+            setStatus("Active");
+
+            onClose();
+        } catch (error) {
+            console.error("Unable to create customer:", error);
+            setError("Something went wrong. Please try again.");
+        } finally {
+            setIsSubmitting(false);
+        }
     }
 
     return (
         <div
             className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
             onMouseDown={(event) => {
-                if (event.target === event.currentTarget) onClose();
+                if (event.target === event.currentTarget && !isSubmitting) {
+                    onClose();
+                }
             }}
         >
             <div
@@ -111,6 +125,7 @@ export function AddCustomerDialog({
                         variant="ghost"
                         size="icon"
                         onClick={onClose}
+                        disabled={isSubmitting}
                         aria-label="Close dialog"
                     >
                         <X className="h-5 w-5" />
@@ -131,6 +146,7 @@ export function AddCustomerDialog({
                                 autoComplete="name"
                                 maxLength={100}
                                 required
+                                disabled={isSubmitting}
                             />
                         </div>
 
@@ -145,8 +161,9 @@ export function AddCustomerDialog({
                                 onChange={(event) => setEmail(event.target.value)}
                                 placeholder="olivia@example.com"
                                 autoComplete="email"
-                                maxLength={254}
+                                maxLength={255}
                                 required
+                                disabled={isSubmitting}
                             />
                         </div>
 
@@ -161,7 +178,8 @@ export function AddCustomerDialog({
                                     onChange={(event) =>
                                         setPlan(event.target.value as CustomerPlan)
                                     }
-                                    className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+                                    disabled={isSubmitting}
+                                    className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                     <option value="Starter">Starter</option>
                                     <option value="Pro">Pro</option>
@@ -179,7 +197,8 @@ export function AddCustomerDialog({
                                     onChange={(event) =>
                                         setStatus(event.target.value as CustomerStatus)
                                     }
-                                    className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+                                    disabled={isSubmitting}
+                                    className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                     <option value="Active">Active</option>
                                     <option value="Inactive">Inactive</option>
@@ -203,13 +222,23 @@ export function AddCustomerDialog({
                             type="button"
                             variant="outline"
                             onClick={onClose}
+                            disabled={isSubmitting}
                         >
                             Cancel
                         </Button>
 
-                        <Button type="submit">
-                            <UserPlus className="mr-2 h-4 w-4" />
-                            Add Customer
+                        <Button type="submit" disabled={isSubmitting}>
+                            {isSubmitting ? (
+                                <>
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    Saving...
+                                </>
+                            ) : (
+                                <>
+                                    <UserPlus className="mr-2 h-4 w-4" />
+                                    Add Customer
+                                </>
+                            )}
                         </Button>
                     </div>
                 </form>

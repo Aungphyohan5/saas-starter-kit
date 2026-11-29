@@ -1,11 +1,17 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { X, Loader2 } from "lucide-react";
 
 import { useCustomers } from "./customer-provider";
-import type { Customer, CustomerPlan, CustomerStatus } from "@/types/customer";
+import { updateCustomer as updateCustomerAction } from "@/lib/auth/customers/actions";
+
+import type {
+    Customer,
+    CustomerPlan,
+    CustomerStatus,
+} from "@/types/customer";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,13 +28,14 @@ export function EditCustomerDialog({
     open,
     onClose,
 }: EditCustomerDialogProps) {
-    const { updateCustomer } = useCustomers();
+    const { updateCustomer: updateLocalCustomer } = useCustomers();
 
     const [name, setName] = useState("");
     const [email, setEmail] = useState("");
     const [plan, setPlan] = useState<CustomerPlan>("Starter");
     const [status, setStatus] = useState<CustomerStatus>("Active");
     const [error, setError] = useState("");
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(() => {
         if (customer && open) {
@@ -42,47 +49,65 @@ export function EditCustomerDialog({
 
     if (!open || !customer) return null;
 
-    const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    // Capture the non-null customer for the async handler.
+    const selectedCustomer = customer;
+
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        setError("");
 
         const trimmedName = name.trim();
-        const trimmedEmail = email.trim();
+        const trimmedEmail = email.trim().toLowerCase();
 
         if (!trimmedName || !trimmedEmail) {
             setError("Please fill in all required fields.");
             return;
         }
 
-        const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (trimmedName.length < 2) {
+            setError("Name must be at least 2 characters.");
+            return;
+        }
 
-        if (!emailPattern.test(trimmedEmail)) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
             setError("Please enter a valid email address.");
             return;
         }
 
-        const initials = trimmedName
-            .split(/\s+/)
-            .map((part) => part[0])
-            .join("")
-            .slice(0, 2)
-            .toUpperCase();
+        setIsSubmitting(true);
 
-        updateCustomer(customer.id, {
-            name: trimmedName,
-            email: trimmedEmail,
-            initials,
-            plan,
-            status,
-        });
+        try {
+            const result = await updateCustomerAction(selectedCustomer.id, {
+                name: trimmedName,
+                email: trimmedEmail,
+                plan,
+                status,
+            });
 
-        onClose();
-    };
+            if (!result.success || !result.customer) {
+                setError(result.message);
+                return;
+            }
+
+            // Update the local dashboard with the database result.
+            updateLocalCustomer(selectedCustomer.id, result.customer);
+
+            onClose();
+        } catch (error) {
+            console.error("Customer update failed:", error);
+            setError("Something went wrong. Please try again.");
+        } finally {
+            setIsSubmitting(false);
+        }
+    }
 
     return (
         <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
             onMouseDown={(event) => {
-                if (event.target === event.currentTarget) onClose();
+                if (event.target === event.currentTarget && !isSubmitting) {
+                    onClose();
+                }
             }}
         >
             <div
@@ -106,10 +131,12 @@ export function EditCustomerDialog({
                     </div>
 
                     <Button
+                        type="button"
                         variant="ghost"
                         size="icon"
                         className="rounded-xl"
                         onClick={onClose}
+                        disabled={isSubmitting}
                         aria-label="Close dialog"
                     >
                         <X className="h-4 w-4" />
@@ -118,19 +145,25 @@ export function EditCustomerDialog({
 
                 <form onSubmit={handleSubmit} className="mt-6 space-y-4">
                     <div className="space-y-2">
-                        <Label htmlFor="edit-customer-name">Full Name</Label>
+                        <Label htmlFor="edit-customer-name">
+                            Full Name
+                        </Label>
                         <Input
                             id="edit-customer-name"
                             value={name}
                             onChange={(event) => setName(event.target.value)}
                             placeholder="Enter customer name"
                             className="rounded-xl"
+                            maxLength={100}
                             required
+                            disabled={isSubmitting}
                         />
                     </div>
 
                     <div className="space-y-2">
-                        <Label htmlFor="edit-customer-email">Email Address</Label>
+                        <Label htmlFor="edit-customer-email">
+                            Email Address
+                        </Label>
                         <Input
                             id="edit-customer-email"
                             type="email"
@@ -138,19 +171,24 @@ export function EditCustomerDialog({
                             onChange={(event) => setEmail(event.target.value)}
                             placeholder="Enter email address"
                             className="rounded-xl"
+                            maxLength={255}
                             required
+                            disabled={isSubmitting}
                         />
                     </div>
 
                     <div className="space-y-2">
-                        <Label htmlFor="edit-customer-plan">Subscription Plan</Label>
+                        <Label htmlFor="edit-customer-plan">
+                            Subscription Plan
+                        </Label>
                         <select
                             id="edit-customer-plan"
                             value={plan}
                             onChange={(event) =>
                                 setPlan(event.target.value as CustomerPlan)
                             }
-                            className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+                            disabled={isSubmitting}
+                            className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
                         >
                             <option value="Starter">Starter</option>
                             <option value="Pro">Pro</option>
@@ -159,14 +197,17 @@ export function EditCustomerDialog({
                     </div>
 
                     <div className="space-y-2">
-                        <Label htmlFor="edit-customer-status">Account Status</Label>
+                        <Label htmlFor="edit-customer-status">
+                            Account Status
+                        </Label>
                         <select
                             id="edit-customer-status"
                             value={status}
                             onChange={(event) =>
                                 setStatus(event.target.value as CustomerStatus)
                             }
-                            className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+                            disabled={isSubmitting}
+                            className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
                         >
                             <option value="Active">Active</option>
                             <option value="Inactive">Inactive</option>
@@ -175,7 +216,10 @@ export function EditCustomerDialog({
                     </div>
 
                     {error && (
-                        <p className="text-sm text-red-500" role="alert">
+                        <p
+                            className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                            role="alert"
+                        >
                             {error}
                         </p>
                     )}
@@ -185,13 +229,25 @@ export function EditCustomerDialog({
                             type="button"
                             variant="outline"
                             onClick={onClose}
+                            disabled={isSubmitting}
                             className="rounded-xl"
                         >
                             Cancel
                         </Button>
 
-                        <Button type="submit" className="rounded-xl">
-                            Save Changes
+                        <Button
+                            type="submit"
+                            disabled={isSubmitting}
+                            className="rounded-xl"
+                        >
+                            {isSubmitting ? (
+                                <>
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    Saving...
+                                </>
+                            ) : (
+                                "Save Changes"
+                            )}
                         </Button>
                     </div>
                 </form>

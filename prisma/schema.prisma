@@ -26,6 +26,19 @@ enum CustomerPlan {
   BUSINESS
 }
 
+enum SubscriptionStatus {
+  ACTIVE
+  TRIALING
+  PAST_DUE
+  CANCELED
+  INCOMPLETE
+}
+
+enum BillingInterval {
+  MONTHLY
+  YEARLY
+}
+
 model User {
   id            String       @id @default(cuid())
   name          String?
@@ -85,6 +98,7 @@ model Organization {
 
   memberships Membership[]
   customers   Customer[]
+  subscriptions Subscription[]
 
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
@@ -118,10 +132,43 @@ model Customer {
   totalSpentCents Int            @default(0)
 
   organization    Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  subscriptions   Subscription[]
 
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 
   @@unique([organizationId, email])
   @@index([organizationId, status])
+}
+
+model Subscription {
+  id             String             @id @default(cuid())
+  organizationId String
+  customerId     String
+
+  plan           CustomerPlan
+  status         SubscriptionStatus @default(INCOMPLETE)
+  billingInterval BillingInterval   @default(MONTHLY)
+
+  priceCents     Int
+  currency       String             @default("cad")
+
+  startDate      DateTime           @default(now())
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  trialEndsAt    DateTime?
+  cancelAtPeriodEnd Boolean         @default(false)
+  canceledAt     DateTime?
+
+  stripeCustomerId     String?
+  stripeSubscriptionId String?      @unique
+
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer       Customer           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@index([organizationId, status])
+  @@index([customerId])
 }

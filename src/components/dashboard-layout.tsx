@@ -6,18 +6,21 @@ import { useState } from "react";
 import { DashboardSidebar } from "@/components/dashboard-sidebar";
 import { DashboardHeader } from "@/components/dashboard-header";
 import { CustomerProvider } from "./customers/customer-provider";
+import type { Customer } from "@/types/customer";
 
 type DashboardLayoutProps = {
     children: React.ReactNode;
+    initialCustomers?: Customer[];
 };
 
 export function DashboardLayout({
     children,
+    initialCustomers,
 }: DashboardLayoutProps) {
     const [mobileOpen, setMobileOpen] = useState(false);
 
     return (
-        <CustomerProvider>
+        <CustomerProvider initialCustomers={initialCustomers}>
             <div className="min-h-screen bg-background">
                 <DashboardSidebar
                     mobileOpen={mobileOpen}
