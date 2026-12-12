@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { X, Loader2 } from "lucide-react";
 
@@ -11,14 +11,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+type Subscription = {
+    id: string;
+    plan: "STARTER" | "PRO" | "BUSINESS";
+    priceCents: number;
+    currency: string;
+    billingInterval: "MONTHLY" | "YEARLY";
+};
+
 type EditSubscriptionDialogProps = {
-    subscription: {
-        id: string;
-        plan: "STARTER" | "PRO" | "BUSINESS";
-        priceCents: number;
-        currency: string;
-        billingInterval: "MONTHLY" | "YEARLY";
-    } | null;
+    subscription: Subscription | null;
     open: boolean;
     onClose: () => void;
 };
@@ -28,29 +30,37 @@ export function EditSubscriptionDialog({
     open,
     onClose,
 }: EditSubscriptionDialogProps) {
+    if (!open || !subscription) return null;
+
+    return (
+        <EditSubscriptionForm
+            key={subscription.id}
+            subscription={subscription}
+            onClose={onClose}
+        />
+    );
+}
+
+function EditSubscriptionForm({
+    subscription,
+    onClose,
+}: {
+    subscription: Subscription;
+    onClose: () => void;
+}) {
     const router = useRouter();
 
-    const [plan, setPlan] = useState("STARTER");
-    const [price, setPrice] = useState("0");
-    const [currency, setCurrency] = useState("cad");
-    const [billingInterval, setBillingInterval] = useState("MONTHLY");
+    const [plan, setPlan] = useState(subscription.plan);
+    const [price, setPrice] = useState(
+        (subscription.priceCents / 100).toFixed(2)
+    );
+    const [currency, setCurrency] = useState(subscription.currency);
+    const [billingInterval, setBillingInterval] = useState(
+        subscription.billingInterval
+    );
 
     const [error, setError] = useState("");
     const [isPending, startTransition] = useTransition();
-
-    useEffect(() => {
-        if (subscription && open) {
-            setPlan(subscription.plan);
-            setPrice((subscription.priceCents / 100).toFixed(2));
-            setCurrency(subscription.currency);
-            setBillingInterval(subscription.billingInterval);
-            setError("");
-        }
-    }, [subscription, open]);
-
-    if (!open || !subscription) return null;
-
-    const selectedSubscription = subscription;
 
     function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -66,15 +76,12 @@ export function EditSubscriptionDialog({
         const priceCents = Math.round(priceNumber * 100);
 
         startTransition(async () => {
-            const result = await updateSubscription(
-                selectedSubscription.id,
-                {
-                    plan,
-                    priceCents,
-                    currency,
-                    billingInterval,
-                }
-            );
+            const result = await updateSubscription(subscription.id, {
+                plan,
+                priceCents,
+                currency,
+                billingInterval,
+            });
 
             if (!result.success) {
                 setError(result.error ?? "Unable to update subscription.");
@@ -137,7 +144,7 @@ export function EditSubscriptionDialog({
                         <select
                             id="edit-subscription-plan"
                             value={plan}
-                            onChange={(event) => setPlan(event.target.value)}
+                            onChange={(event) => setPlan(event.target.value as Subscription["plan"])}
                             disabled={isPending}
                             className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
                         >
@@ -191,7 +198,7 @@ export function EditSubscriptionDialog({
                             id="edit-subscription-billing"
                             value={billingInterval}
                             onChange={(event) =>
-                                setBillingInterval(event.target.value)
+                                setBillingInterval(event.target.value as Subscription["billingInterval"])
                             }
                             disabled={isPending}
                             className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"

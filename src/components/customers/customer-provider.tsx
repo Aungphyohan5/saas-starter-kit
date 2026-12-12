@@ -13,8 +13,6 @@ import {
     type Customer,
 } from "@/types/customer";
 
-type CustomerInput = Omit<Customer, "id">;
-
 type CustomerContextType = {
     customers: Customer[];
     addCustomer: (customer: Customer) => void;

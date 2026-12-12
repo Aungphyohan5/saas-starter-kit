@@ -117,7 +117,7 @@ export function DashboardOverview({
                 </h1>
 
                 <p className="mt-1 text-sm text-muted-foreground">
-                    Here's what's happening with your business today.
+                    Here&apos;s what&apos;s happening with your business today.
                 </p>
             </div>
 

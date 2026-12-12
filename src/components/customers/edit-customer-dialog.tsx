@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { X, Loader2 } from "lucide-react";
 
 import { useCustomers } from "./customer-provider";
@@ -28,29 +28,34 @@ export function EditCustomerDialog({
     open,
     onClose,
 }: EditCustomerDialogProps) {
-    const { updateCustomer: updateLocalCustomer } = useCustomers();
-
-    const [name, setName] = useState("");
-    const [email, setEmail] = useState("");
-    const [plan, setPlan] = useState<CustomerPlan>("Starter");
-    const [status, setStatus] = useState<CustomerStatus>("Active");
-    const [error, setError] = useState("");
-    const [isSubmitting, setIsSubmitting] = useState(false);
-
-    useEffect(() => {
-        if (customer && open) {
-            setName(customer.name);
-            setEmail(customer.email);
-            setPlan(customer.plan);
-            setStatus(customer.status);
-            setError("");
-        }
-    }, [customer, open]);
-
     if (!open || !customer) return null;
 
-    // Capture the non-null customer for the async handler.
-    const selectedCustomer = customer;
+    return (
+        <EditCustomerForm
+            key={customer.id}
+            customer={customer}
+            onClose={onClose}
+        />
+    );
+}
+
+type EditCustomerFormProps = {
+    customer: Customer;
+    onClose: () => void;
+};
+
+function EditCustomerForm({
+    customer,
+    onClose,
+}: EditCustomerFormProps) {
+    const { updateCustomer: updateLocalCustomer } = useCustomers();
+
+    const [name, setName] = useState(customer.name);
+    const [email, setEmail] = useState(customer.email);
+    const [plan, setPlan] = useState<CustomerPlan>(customer.plan);
+    const [status, setStatus] = useState<CustomerStatus>(customer.status);
+    const [error, setError] = useState("");
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -77,7 +82,7 @@ export function EditCustomerDialog({
         setIsSubmitting(true);
 
         try {
-            const result = await updateCustomerAction(selectedCustomer.id, {
+            const result = await updateCustomerAction(customer.id, {
                 name: trimmedName,
                 email: trimmedEmail,
                 plan,
@@ -89,8 +94,7 @@ export function EditCustomerDialog({
                 return;
             }
 
-            // Update the local dashboard with the database result.
-            updateLocalCustomer(selectedCustomer.id, result.customer);
+            updateLocalCustomer(customer.id, result.customer);
 
             onClose();
         } catch (error) {
